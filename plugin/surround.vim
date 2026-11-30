@@ -470,7 +470,10 @@ function! s:dosurround(...) " {{{1
   let removed = getreg('"')
   let rem2 = substitute(removed,'\n.*','','')
   let oldhead = strpart(oldline,0,strlen(oldline)-strlen(rem2))
-  let oldtail = strpart(oldline,  strlen(oldline)-strlen(rem2))
+  echo "oldine:".oldline
+  echo "removed:".removed
+  echo "oldhead:".oldhead
+  let oldtail = strpart(oldline,  strlen(oldline)-strlen(rem2)) " NOTE: no place uses it
   let regtype = getregtype('"')
   if char =~# '[\[({<T]' || spc " NOTE: captial T seems meaningless here, remove it on my re-implemetaion
     " NOTE: remove tailing and leading white spaces
@@ -479,9 +482,12 @@ function! s:dosurround(...) " {{{1
   endif
 
   " NOTE: figure out which `put` command to use
+  echo "col]:".col("']")." col$:".col("$")
   if col("']") == col("$") && virtcol('.') + 1 == virtcol('$')
-    if oldhead =~# '^\s*$' && a:0 < 2
+    if oldhead =~# '^\s*$' && a:0 < 2  " NOTE: only delete operation will enter this branch
+      echo "keeper before:".keeper
       let keeper = substitute(keeper,'\%^\n'.oldhead.'\(\s*.\{-\}\)\n\s*\%$','\1','')
+      echo "keeper after:".keeper
     endif
     let pcmd = "p"
   else
@@ -647,13 +653,6 @@ if !exists("g:surround_no_mappings") || ! g:surround_no_mappings
   nmap ySS <Plug>YSsurround
   xmap S   <Plug>VSurround
   xmap gS  <Plug>VgSurround
-  if !exists("g:surround_no_insert_mappings") || ! g:surround_no_insert_mappings
-    if !hasmapto("<Plug>Isurround","i") && "" == mapcheck("<C-S>","i")
-      imap    <C-S> <Plug>Isurround
-    endif
-    imap      <C-G>s <Plug>Isurround
-    imap      <C-G>S <Plug>ISurround
-  endif
 endif
 
 " vim:set ft=vim sw=2 sts=2 et:
