@@ -372,20 +372,27 @@ function! s:dosurround(...) " {{{1
   let scount = v:count1
   let char = (a:0 ? a:1 : s:inputtarget())
   let spc = ""
+  " NOTE(jsj): get the count first
   if char =~ '^\d\+'
     let scount = scount * matchstr(char,'^\d\+')
     let char = substitute(char,'^\d\+','','')
   endif
+  " NOTE(jsj): Why get the space
   if char =~ '^ '
     let char = strpart(char,1)
     let spc = 1
   endif
+
+  " NOTE: customized alphabet character -> bracket symbol
   if char == 'a'
     let char = '>'
   endif
   if char == 'r'
     let char = ']'
   endif
+
+  " NOTE: this code block is used for getting the replace character
+  " or quit
   let newchar = ""
   if a:0 > 1
     let newchar = a:2
@@ -396,14 +403,19 @@ function! s:dosurround(...) " {{{1
       return s:beep()
     endif
   endif
+
   let cb_save = &clipboard
   set clipboard-=unnamed clipboard-=unnamedplus
+
   let append = ""
+  " NOTE: save the unnamed register
   let original = getreg('"')
   let otype = getregtype('"')
-  call setreg('"',"")
+  call setreg('"',"")  " NOTE: clear it
+
+  " NOTE: it is a little bit funny, it does delete the text i want to keep first
   let strcount = (scount == 1 ? "" : scount)
-  if char == '/'
+  if char == '/'  " NOTE: multiline c comments thing
     exe 'norm! '.strcount.'[/d'.strcount.']/'
   elseif char =~# '[[:punct:][:space:]]' && char !~# '[][(){}<>"''`]'
     exe 'norm! T'.char
@@ -414,6 +426,8 @@ function! s:dosurround(...) " {{{1
   else
     exe 'norm! d'.strcount.'i'.char
   endif
+
+  " NOTE: if nothing deleted, simply return
   let keeper = getreg('"')
   let okeeper = keeper " for reindent below
   if keeper == ""
@@ -424,6 +438,8 @@ function! s:dosurround(...) " {{{1
     endif
     return ""
   endif
+
+  " NOTE: clear surrounding things
   let oldline = getline('.')
   let oldlnum = line('.')
   if char ==# "p"
@@ -431,7 +447,7 @@ function! s:dosurround(...) " {{{1
   elseif char ==# "s" || char ==# "w" || char ==# "W"
     " Do nothing
     call setreg('"','')
-  elseif char =~ "[\"'`]"
+  elseif char =~ "[\"'`]"  " NOTE: why handle these characters differently
     exe "norm! i \<Esc>d2i".char
     call setreg('"',substitute(getreg('"'),' ','',''))
   elseif char == '/'
@@ -439,22 +455,30 @@ function! s:dosurround(...) " {{{1
     call setreg('"','/**/',"c")
     let keeper = substitute(substitute(keeper,'^/\*\s\=','',''),'\s\=\*$','','')
   elseif char =~# '[[:punct:][:space:]]' && char !~# '[][(){}<>]'
+    " NOTE: this also can handle " ' ` situations
+    " NOTE: git blame
     exe 'norm! F'.char
     exe 'norm! df'.char
   else
     " One character backwards
+    " NOTE: because it may not in the same line?
     call search('\m.', 'bW')
     exe "norm! da".char
   endif
+
+  " NOTE: 1. put the original text back
   let removed = getreg('"')
   let rem2 = substitute(removed,'\n.*','','')
   let oldhead = strpart(oldline,0,strlen(oldline)-strlen(rem2))
   let oldtail = strpart(oldline,  strlen(oldline)-strlen(rem2))
   let regtype = getregtype('"')
-  if char =~# '[\[({<T]' || spc
+  if char =~# '[\[({<T]' || spc " NOTE: captial T seems meaningless here, remove it on my re-implemetaion
+    " NOTE: remove tailing and leading white spaces
     let keeper = substitute(keeper,'^\s\+','','')
     let keeper = substitute(keeper,'\s\+$','','')
   endif
+
+  " NOTE: figure out which `put` command to use
   if col("']") == col("$") && virtcol('.') + 1 == virtcol('$')
     if oldhead =~# '^\s*$' && a:0 < 2
       let keeper = substitute(keeper,'\%^\n'.oldhead.'\(\s*.\{-\}\)\n\s*\%$','\1','')
@@ -466,18 +490,23 @@ function! s:dosurround(...) " {{{1
   if line('.') + 1 < oldlnum && regtype ==# "V"
     let pcmd = "p"
   endif
+
   call setreg('"',keeper,regtype)
-  if newchar != ""
-    let special = a:0 > 2 ? a:3 : 0
-    call s:wrapreg('"',newchar,removed,special)
+  if newchar != ""  " NOTE: replace thing
+    let special = a:0 > 2 ? a:3 : 0  " NOTE: what does special do
+    call s:wrapreg('"',newchar,removed,special) " TODO: need to investigate
   endif
+
   silent exe 'norm! ""'.pcmd.'`['
   if removed =~ '\n' || okeeper =~ '\n' || getreg('"') =~ '\n'
     call s:reindent()
   endif
+  " NOTE: why use cc here?
   if getline('.') =~ '^\s\+$' && keeper =~ '^\s*\n'
     silent norm! cc
   endif
+
+  " NOTE: finished clean up everything
   call setreg('"',original,otype)
   let s:lastdel = removed
   let &clipboard = cb_save
